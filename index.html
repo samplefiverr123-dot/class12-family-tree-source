@@ -1,0 +1,931 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CLASS-12 :: FAMILY TREE // HACKNET</title>
+<style>
+  :root{
+    --green:#00ff66;
+    --green-dim:#0a6;
+    --bg:#000;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background:var(--bg);
+    color:var(--green);
+    font-family:'Courier New','Fira Code',Consolas,monospace;
+    overflow:hidden;
+  }
+  .hidden{display:none!important}
+
+  /* ===== background layers ===== */
+  #matrixRain{position:fixed;inset:0;z-index:0;opacity:.30}
+  #scanlines{
+    position:fixed;inset:0;z-index:40;pointer-events:none;opacity:.45;
+    background:repeating-linear-gradient(0deg, rgba(0,0,0,.25) 0 1px, transparent 1px 3px);
+  }
+
+  #app{position:relative;z-index:10;display:flex;flex-direction:column;height:100vh}
+
+  /* ===== header ===== */
+  #topbar{
+    display:flex;align-items:center;flex-wrap:wrap;gap:10px 18px;
+    padding:10px 16px;border-bottom:1px solid rgba(0,255,102,.4);
+    background:rgba(0,12,4,.85);
+  }
+  .logo{font-size:15px;font-weight:bold;letter-spacing:2px;text-shadow:0 0 10px rgba(0,255,102,.8);white-space:nowrap}
+  .logo .dim{color:#1f8f55}
+  .blink{animation:blink 1s steps(1) infinite}
+  @keyframes blink{50%{opacity:0}}
+  #statsBar{font-size:11px;color:#39b878;letter-spacing:1px;white-space:nowrap}
+  #statsBar b{color:var(--green)}
+  .spacer{flex:1}
+  .toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  #searchBox{width:180px}
+
+  /* ===== buttons / inputs ===== */
+  .btn{
+    background:transparent;border:1px solid var(--green);color:var(--green);
+    font-family:inherit;padding:5px 12px;cursor:pointer;letter-spacing:1px;
+    font-size:11px;text-transform:uppercase;white-space:nowrap;
+  }
+  .btn:hover{background:var(--green);color:#000;box-shadow:0 0 14px rgba(0,255,102,.8)}
+  .btn.primary{background:rgba(0,255,102,.14)}
+  .btn.danger{border-color:#ff4444;color:#ff5555}
+  .btn.danger:hover{background:#ff4444;color:#000;box-shadow:0 0 14px rgba(255,68,68,.8)}
+  .btn.mini{padding:1px 7px;font-size:10px}
+  input,select{
+    background:#01140a;border:1px solid rgba(0,255,102,.5);color:#b8ffd0;
+    font-family:inherit;padding:6px 9px;font-size:12px;outline:none;
+  }
+  input:focus,select:focus{border-color:var(--green);box-shadow:0 0 10px rgba(0,255,102,.4)}
+  label{display:block;font-size:10px;color:#4fbf8a;margin:12px 0 4px;letter-spacing:2px}
+
+  /* ===== main graph area ===== */
+  #mainArea{position:relative;flex:1;overflow:hidden}
+  #graph{position:absolute;inset:0;cursor:grab}
+
+  /* ===== info panel ===== */
+  #infoPanel{
+    position:absolute;top:12px;right:12px;width:302px;max-height:calc(100% - 24px);
+    overflow:auto;z-index:20;background:rgba(2,10,5,.95);
+    border:1px solid var(--green);box-shadow:0 0 24px rgba(0,255,102,.25);
+  }
+  .panel-head{
+    display:flex;justify-content:space-between;align-items:center;
+    padding:8px 10px;border-bottom:1px solid rgba(0,255,102,.4);
+    background:rgba(0,255,102,.08);font-size:12px;font-weight:bold;letter-spacing:1px;
+  }
+  #panelBody{padding:12px}
+  .field{display:flex;justify-content:space-between;gap:8px;font-size:11px;margin:6px 0}
+  .field .k{color:#3a9f6d;letter-spacing:1px}
+  .field .v{color:#d2ffe2;text-align:right;word-break:break-word}
+  .panel-actions{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
+  .sub{font-size:10px;color:#3a9f6d;letter-spacing:2px;margin:10px 0 6px;border-top:1px dashed rgba(0,255,102,.3);padding-top:8px}
+  .conn-row{display:flex;align-items:center;gap:6px;margin:5px 0}
+  .conn-type{width:auto;flex:0 0 auto;font-size:10px;padding:3px 4px}
+  .conn-peer{flex:1;font-size:11px;color:#cfffdc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hint{font-size:10px;color:#2a8f5a;margin-top:10px;line-height:1.5}
+  .warn{color:#ffcc00;font-size:12px;line-height:1.7;margin:8px 0}
+
+  /* ===== terminal footer ===== */
+  #terminal{
+    height:138px;border-top:1px solid rgba(0,255,102,.4);
+    background:rgba(0,10,3,.92);display:flex;flex-direction:column;
+  }
+  #legendBar{
+    display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;
+    padding:5px 14px;border-bottom:1px dashed rgba(0,255,102,.25);
+    font-size:9px;color:#7fcfa0;
+  }
+  #legendBar .lg-title{color:#3a9f6d;letter-spacing:2px}
+  #legendBar .lg i{display:inline-block;width:10px;height:3px;margin-right:4px;vertical-align:middle}
+  #termLog{flex:1;overflow-y:auto;padding:6px 14px;font-size:11px;line-height:1.55}
+  #termLog .ts{color:#2e7a52}
+  #termLog .k{font-weight:bold}
+  #termLog .k.OK{color:#00ff66}
+  #termLog .k.WARN{color:#ffcc00}
+  #termLog .k.ERR{color:#ff5555}
+  #termLog .k.INFO{color:#5fd7ff}
+
+  /* ===== modal ===== */
+  #modalOverlay{
+    position:fixed;inset:0;background:rgba(0,0,0,.84);
+    display:flex;align-items:center;justify-content:center;z-index:100;
+  }
+  #modalBox{
+    width:min(430px,92vw);border:1px solid var(--green);background:#020a05;
+    box-shadow:0 0 30px rgba(0,255,102,.3), inset 0 0 50px rgba(0,255,102,.04);
+  }
+  #modalTitle{
+    padding:9px 12px;border-bottom:1px solid rgba(0,255,102,.4);
+    background:rgba(0,255,102,.08);font-size:12px;font-weight:bold;letter-spacing:2px;
+    display:flex;justify-content:space-between;align-items:center;
+  }
+  #modalBody{padding:6px 16px 16px}
+  #modalBody .btn.primary,#modalBody .btn{margin-top:6px}
+  #modalBody input,#modalBody select{width:100%}
+
+  /* ===== boot screen ===== */
+  #boot{
+    position:fixed;inset:0;z-index:200;background:#000;padding:40px;
+    transition:opacity .55s;cursor:pointer;
+  }
+  #boot.fade{opacity:0;pointer-events:none}
+  #bootText{font-size:13px;line-height:1.8;color:var(--green);text-shadow:0 0 8px rgba(0,255,102,.7)}
+  #bootHint{position:absolute;bottom:24px;left:40px;font-size:10px;color:#2a8f5a;letter-spacing:2px}
+
+  @media (max-width:760px){
+    #infoPanel{width:calc(100% - 24px)}
+    .logo{font-size:13px}
+    #terminal{height:110px}
+  }
+</style>
+</head>
+<body>
+<canvas id="matrixRain"></canvas>
+<div id="scanlines"></div>
+
+<div id="app">
+  <header id="topbar">
+    <div class="logo">CLASS-12 :: FAMILY_TREE v1.0 <span class="dim">[HACKNET]</span><span class="blink">_</span></div>
+    <div id="statsBar">NODES: <b id="statNodes">0</b> :: LINKS: <b id="statLinks">0</b> :: AUTOSAVE: <b>ON</b></div>
+    <div class="spacer"></div>
+    <div class="toolbar">
+      <input id="searchBox" placeholder="search node &lt;enter&gt;">
+      <button id="btnAddNode" class="btn">+ NODE</button>
+      <button id="btnAddLink" class="btn">+ LINK</button>
+      <button id="btnExport" class="btn">EXPORT</button>
+      <button id="btnImport" class="btn">IMPORT</button>
+      <button id="btnReset" class="btn danger">RESET</button>
+      <input type="file" id="importFile" accept=".json" class="hidden">
+    </div>
+  </header>
+
+  <main id="mainArea">
+    <canvas id="graph"></canvas>
+    <aside id="infoPanel" class="hidden">
+      <div class="panel-head"><span id="panelTitle">NODE_INFO</span><button id="panelClose" class="btn mini">[X]</button></div>
+      <div id="panelBody"></div>
+    </aside>
+  </main>
+
+  <footer id="terminal">
+    <div id="legendBar"></div>
+    <div id="termLog"></div>
+  </footer>
+</div>
+
+<div id="modalOverlay" class="hidden">
+  <div id="modalBox">
+    <div id="modalTitle"><span id="modalTitleText">MODAL</span><button id="modalClose" class="btn mini">[X]</button></div>
+    <div id="modalBody"></div>
+  </div>
+</div>
+
+<div id="boot"><pre id="bootText"></pre><p id="bootHint">[ CLICK ANYWHERE TO SKIP ]</p></div>
+
+<script>
+'use strict';
+/* =====================================================================
+   CLASS-12 :: FAMILY TREE // HACKNET
+   Single-file interactive relationship map. No dependencies.
+   Data persists in localStorage. Export/Import as JSON.
+   ===================================================================== */
+
+/* ---------------- default dataset: 50 students, 56 links ---------------- */
+var RAW_NODES = [
+  ['Aarav Sharma','Ph4nt0m'],['Ananya Iyer','N3xus'],['Arjun Patel','Bl4z3'],
+  ['Diya Kapoor','Crypt0n'],['Ishaan Verma','Sh4d0w'],['Kavya Nair','V3nom'],
+  ['Rohan Mehta','R4pt0r'],['Sneha Reddy','Gh0st'],['Vihaan Gupta','3ch0'],
+  ['Priya Joshi','D4rkN3t'],['Aditya Rao','Pyth0n'],['Meera Singh','Z3r0C00l'],
+  ['Kabir Khan','Sn1p3r'],['Tara Malhotra','Qu4ntum'],['Dev Chopra','Cycl0n3'],
+  ['Riya Banerjee','Nebul4'],['Karan Bhatt','H4wkey3'],['Anjali Das','Pix3l'],
+  ['Neel Pandya','V0lt4g3'],['Shreya Bose','M0rph3us'],['Aryan Saxena','Tr1n1ty'],
+  ['Ishita Tiwari','N30'],['Varun Mishra','H4l0'],['Nandini Shah','Cyph3r'],
+  ['Yash Agarwal','R00t'],['Pooja Yadav','Sw1tch'],['Siddharth Jain','Ap0ll0'],
+  ['Aarti Menon','Ar3s'],['Rehan Ali','Z3us'],['Simran Kaur','0r4cl3'],
+  ['Nikhil Pillai','D3lt4'],['Tanvi Desai','Om3g4'],['Aman Chauhan','K3rnel'],
+  ['Nisha Trivedi','B10s'],['Harsh Solanki','T3rmin4l'],['Megha Rathore','Pr0xy'],
+  ['Ritesh Dubey','F1r3w4ll'],['Preeti Ghosh','S0ck3t'],['Utkarsh Srivastava','P4yl04d'],
+  ['Swara Kulkarni','3xpl01t'],['Mohit Bansal','Sh3llC0d3'],['Prerna Awasthi','Scr1ptK1d'],
+  ['Zoya Sheikh','M0d3m'],['Abhishek Thakur','R0ut3r'],['Ritika Shetty','L1nk'],
+  ['Gaurav Naik','N0d3'],['Sanya Bhatia','H4x0r'],['Tushar Sinha','C0d3x'],
+  ['Vedika Rane','D3bug'],['Om Prakash','R00tK1t']
+];
+var RAW_LINKS = [
+  /* FRIEND x25 */
+  ['FRIEND',0,1],['FRIEND',2,3],['FRIEND',4,5],['FRIEND',6,7],['FRIEND',8,9],
+  ['FRIEND',10,11],['FRIEND',12,13],['FRIEND',14,15],['FRIEND',16,17],['FRIEND',18,19],
+  ['FRIEND',20,21],['FRIEND',22,23],['FRIEND',24,25],['FRIEND',26,27],['FRIEND',28,29],
+  ['FRIEND',30,31],['FRIEND',32,33],['FRIEND',34,35],['FRIEND',36,37],['FRIEND',38,39],
+  ['FRIEND',40,41],['FRIEND',42,43],['FRIEND',44,45],['FRIEND',46,47],['FRIEND',48,49],
+  /* BEST_FRIEND x8 */
+  ['BEST_FRIEND',1,20],['BEST_FRIEND',5,25],['BEST_FRIEND',9,29],['BEST_FRIEND',13,33],
+  ['BEST_FRIEND',17,37],['BEST_FRIEND',21,41],['BEST_FRIEND',3,23],['BEST_FRIEND',7,27],
+  /* COUPLE x4 */
+  ['COUPLE',2,6],['COUPLE',14,18],['COUPLE',30,34],['COUPLE',38,42],
+  /* CRUSH x3 */
+  ['CRUSH',0,10],['CRUSH',22,32],['CRUSH',44,4],
+  /* RIVAL x3 */
+  ['RIVAL',8,12],['RIVAL',24,28],['RIVAL',36,40],
+  /* SIBLING x3 */
+  ['SIBLING',16,46],['SIBLING',11,47],['SIBLING',19,49],
+  /* COUSIN x2 */
+  ['COUSIN',15,35],['COUSIN',23,43],
+  /* STUDY_BUDDY x8 */
+  ['STUDY_BUDDY',0,2],['STUDY_BUDDY',4,6],['STUDY_BUDDY',10,14],['STUDY_BUDDY',20,26],
+  ['STUDY_BUDDY',28,34],['STUDY_BUDDY',38,44],['STUDY_BUDDY',42,48],['STUDY_BUDDY',31,37]
+];
+var DEFAULT_DATA = {
+  nodes: RAW_NODES.map(function(n,i){ return {id:i+1, name:n[0], alias:n[1]}; }),
+  links: RAW_LINKS.map(function(l){ return {source:l[1]+1, target:l[2]+1, type:l[0]}; })
+};
+
+/* ---------------- relationship types ---------------- */
+var LINK_TYPES = {
+  FRIEND:      {color:'#00ff66', dash:false},
+  BEST_FRIEND: {color:'#00ffff', dash:false},
+  COUPLE:      {color:'#ff3366', dash:false},
+  CRUSH:       {color:'#ff77bb', dash:true},
+  RIVAL:       {color:'#ff3333', dash:true},
+  SIBLING:     {color:'#ffaa00', dash:false},
+  COUSIN:      {color:'#ffee00', dash:true},
+  STUDY_BUDDY: {color:'#5599ff', dash:false}
+};
+
+/* ---------------- persistence ---------------- */
+var LS_KEY = 'class12_family_tree_v1';
+function loadRaw(){
+  try{
+    var s = localStorage.getItem(LS_KEY);
+    if(!s) return null;
+    var d = JSON.parse(s);
+    if(!d || !Array.isArray(d.nodes) || !Array.isArray(d.links)) return null;
+    return d;
+  }catch(e){ return null; }
+}
+var data = loadRaw() || JSON.parse(JSON.stringify(DEFAULT_DATA));
+var nodes = data.nodes;   /* live alias - same array as data.nodes */
+
+function save(){
+  try{
+    localStorage.setItem(LS_KEY, JSON.stringify(data, function(k,v){
+      return (k==='vx'||k==='vy') ? undefined : v;
+    }));
+  }catch(e){ tlog('ERR','SAVE FAILED: LOCAL STORAGE UNAVAILABLE.'); }
+}
+
+/* ---------------- dom refs ---------------- */
+function $(id){ return document.getElementById(id); }
+var graphCanvas = $('graph'), ctx = graphCanvas.getContext('2d');
+var matrixCanvas = $('matrixRain'), mctx = matrixCanvas.getContext('2d');
+var statNodes = $('statNodes'), statLinks = $('statLinks');
+var infoPanel = $('infoPanel'), panelTitle = $('panelTitle'), panelBody = $('panelBody');
+var overlay = $('modalOverlay'), modalTitleText = $('modalTitleText'), modalBody = $('modalBody');
+var termLog = $('termLog'), legendBar = $('legendBar');
+var searchBox = $('searchBox'), importFile = $('importFile');
+var boot = $('boot'), bootText = $('bootText');
+
+/* ---------------- helpers ---------------- */
+function escapeHtml(s){
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function nodeById(id){
+  for(var i=0;i<nodes.length;i++) if(nodes[i].id===id) return nodes[i];
+  return null;
+}
+function degree(id){
+  var c=0;
+  for(var i=0;i<data.links.length;i++){
+    var l=data.links[i];
+    if(l.source===id||l.target===id) c++;
+  }
+  return c;
+}
+function hasLink(a,b){
+  for(var i=0;i<data.links.length;i++){
+    var l=data.links[i];
+    if((l.source===a&&l.target===b)||(l.source===b&&l.target===a)) return true;
+  }
+  return false;
+}
+function nextNodeId(){
+  var m=0;
+  for(var i=0;i<nodes.length;i++) if(nodes[i].id>m) m=nodes[i].id;
+  return m+1;
+}
+function randPos(){ return (Math.random()*2-1)*260; }
+function num(v){ return (typeof v==='number' && isFinite(v)) ? v : randPos(); }
+
+/* ---------------- terminal log ---------------- */
+function tlog(kind,msg){
+  var t=new Date().toTimeString().slice(0,8);
+  var line=document.createElement('div');
+  line.innerHTML='<span class="ts">['+t+']</span> <span class="k '+kind+'">['+kind.toUpperCase()+']</span> '+escapeHtml(msg);
+  termLog.appendChild(line);
+  while(termLog.children.length>140) termLog.removeChild(termLog.firstChild);
+  termLog.scrollTop=termLog.scrollHeight;
+}
+
+/* ---------------- stats / legend ---------------- */
+function updateStats(){
+  statNodes.textContent=nodes.length;
+  statLinks.textContent=data.links.length;
+}
+function buildLegend(){
+  var html='<span class="lg-title">LEGEND:</span>';
+  for(var k in LINK_TYPES){
+    html+='<span class="lg"><i style="background:'+LINK_TYPES[k].color+';box-shadow:0 0 6px '+LINK_TYPES[k].color+'"></i>'+k+'</span>';
+  }
+  legendBar.innerHTML=html;
+}
+
+/* ---------------- canvas sizing ---------------- */
+var W=800,H=600,dpr=Math.max(1,window.devicePixelRatio||1);
+function resizeCanvases(){
+  var r=$('mainArea').getBoundingClientRect();
+  W=Math.max(300,r.width); H=Math.max(240,r.height);
+  graphCanvas.width=W*dpr; graphCanvas.height=H*dpr;
+  graphCanvas.style.width=W+'px'; graphCanvas.style.height=H+'px';
+}
+
+/* ---------------- matrix rain ---------------- */
+var MATRIX_CHARS='01<>[]{}/\\|$#@%&*+=?アイウエオカキクケコサシスセソナニヌネノ';
+var cols=0, drops=[];
+function initMatrix(){
+  matrixCanvas.width=window.innerWidth;
+  matrixCanvas.height=window.innerHeight;
+  cols=Math.floor(matrixCanvas.width/14);
+  drops=[];
+  for(var i=0;i<cols;i++) drops.push(Math.random()*-60);
+}
+function matrixStep(){
+  mctx.fillStyle='rgba(0,10,3,0.14)';
+  mctx.fillRect(0,0,matrixCanvas.width,matrixCanvas.height);
+  mctx.font='13px monospace';
+  for(var i=0;i<cols;i++){
+    var ch=MATRIX_CHARS.charAt(Math.floor(Math.random()*MATRIX_CHARS.length));
+    var x=i*14, y=drops[i]*16;
+    mctx.fillStyle = Math.random()>0.972 ? '#ccffdd' : 'rgba(0,255,65,0.55)';
+    mctx.fillText(ch,x,y);
+    if(y>matrixCanvas.height && Math.random()>0.972) drops[i]=0;
+    drops[i]+= (0.6 + (i%3)*0.3);
+  }
+}
+
+/* ---------------- graph physics ---------------- */
+var dragNode=null, dragMoved=false, downX=0, downY=0;
+var panning=false, panMoved=false, lastX=0, lastY=0;
+var hoverNode=null, selectedNode=null;
+var offX=0, offY=0, scale=1;
+
+function nodeRadius(n){ return 9+Math.min(degree(n.id)*0.9,10); }
+
+function physics(){
+  var i,j,a,b,dx,dy,d2,d,f,fx,fy;
+  for(i=0;i<nodes.length;i++){
+    a=nodes[i];
+    for(j=i+1;j<nodes.length;j++){
+      b=nodes[j];
+      dx=a.x-b.x; dy=a.y-b.y;
+      d2=dx*dx+dy*dy;
+      if(d2<0.01){ dx=Math.random()-0.5; dy=Math.random()-0.5; d2=0.25; }
+      d=Math.sqrt(d2);
+      if(d<340){
+        f=2600/d2; fx=dx/d*f; fy=dy/d*f;
+        a.vx+=fx; a.vy+=fy; b.vx-=fx; b.vy-=fy;
+      }
+    }
+  }
+  var links=data.links;
+  for(i=0;i<links.length;i++){
+    a=nodeById(links[i].source); b=nodeById(links[i].target);
+    if(!a||!b) continue;
+    dx=b.x-a.x; dy=b.y-a.y;
+    d=Math.sqrt(dx*dx+dy*dy)||1;
+    f=(d-110)*0.012; fx=dx/d*f; fy=dy/d*f;
+    a.vx+=fx; a.vy+=fy; b.vx-=fx; b.vy-=fy;
+  }
+  for(i=0;i<nodes.length;i++){
+    var n=nodes[i];
+    n.vx+=-n.x*0.0015; n.vy+=-n.y*0.0015;
+    if(n===dragNode){ n.vx=0; n.vy=0; continue; }
+    n.vx*=0.82; n.vy*=0.82;
+    var sp=Math.sqrt(n.vx*n.vx+n.vy*n.vy);
+    if(sp>8){ n.vx*=8/sp; n.vy*=8/sp; }
+    n.x+=n.vx; n.y+=n.vy;
+    if(n.x<-620)n.x=-620; if(n.x>620)n.x=620;
+    if(n.y<-620)n.y=-620; if(n.y>620)n.y=620;
+  }
+}
+
+/* ---------------- rendering ---------------- */
+function draw(){
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,W,H);
+  ctx.save();
+  ctx.translate(offX,offY);
+  ctx.scale(scale,scale);
+
+  var focus = hoverNode||selectedNode;
+  var focusNb = {};
+  if(focus){
+    for(var li=0;li<data.links.length;li++){
+      var l=data.links[li];
+      if(l.source===focus.id) focusNb[l.target]=1;
+      if(l.target===focus.id) focusNb[l.source]=1;
+    }
+  }
+
+  var i,n,a,b,t,dimmed,active;
+  for(i=0;i<data.links.length;i++){
+    var l2=data.links[i];
+    a=nodeById(l2.source); b=nodeById(l2.target);
+    if(!a||!b) continue;
+    t=LINK_TYPES[l2.type]||LINK_TYPES.FRIEND;
+    active=!focus || focusNb[l2.source]===1 || focusNb[l2.target]===1;
+    dimmed=!active;
+    ctx.globalAlpha=dimmed?0.07:0.85;
+    ctx.strokeStyle=t.color;
+    ctx.lineWidth=dimmed?1:1.7;
+    ctx.setLineDash(t.dash?[6,5]:[]);
+    ctx.shadowBlur=dimmed?0:7;
+    ctx.shadowColor=t.color;
+    ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke();
+  }
+  ctx.setLineDash([]); ctx.shadowBlur=0;
+
+  for(i=0;i<nodes.length;i++){
+    n=nodes[i];
+    var r=nodeRadius(n);
+    var isFocus=!focus || n===focus || focusNb[n.id]===1;
+    var col = n===focus ? '#ffffff' : '#00ff66';
+    ctx.globalAlpha=isFocus?1:0.14;
+
+    ctx.shadowColor = n===selectedNode ? '#00ff66' : col;
+    ctx.shadowBlur  = n===selectedNode ? 18 : 10;
+    ctx.fillStyle='rgba(0,30,12,0.92)';
+    ctx.beginPath(); ctx.arc(n.x,n.y,r,0,Math.PI*2); ctx.fill();
+    ctx.lineWidth=n===selectedNode?2.2:1.4;
+    ctx.strokeStyle=col;
+    ctx.stroke();
+    ctx.shadowBlur=0;
+
+    if(n===selectedNode){
+      ctx.setLineDash([4,4]);
+      ctx.strokeStyle='#00ff66';
+      ctx.lineWidth=1;
+      ctx.beginPath(); ctx.arc(n.x,n.y,r+7,0,Math.PI*2); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    ctx.textAlign='center';
+    ctx.shadowColor='#000'; ctx.shadowBlur=4;
+    ctx.globalAlpha=isFocus?1:0.14;
+    ctx.font='bold 11px "Courier New",monospace';
+    ctx.fillStyle= n===focus ? '#ffffff' : '#ccffdd';
+    ctx.fillText(n.name, n.x, n.y+r+13);
+    ctx.font='10px "Courier New",monospace';
+    ctx.fillStyle= n===focus ? '#aaffcc' : '#4f9f74';
+    ctx.fillText(n.alias?('//'+n.alias):'', n.x, n.y-r-7);
+    ctx.shadowBlur=0;
+  }
+  ctx.globalAlpha=1;
+  ctx.restore();
+}
+
+/* ---------------- interaction ---------------- */
+function evtPos(pt){
+  var r=graphCanvas.getBoundingClientRect();
+  return {x:pt.clientX-r.left, y:pt.clientY-r.top};
+}
+function pickNode(p){
+  var wx=(p.x-offX)/scale, wy=(p.y-offY)/scale;
+  var best=null,bd=1e9;
+  for(var i=0;i<nodes.length;i++){
+    var n=nodes[i];
+    var r=nodeRadius(n)+6;
+    var d=Math.sqrt((n.x-wx)*(n.x-wx)+(n.y-wy)*(n.y-wy));
+    if(d<r&&d<bd){bd=d;best=n;}
+  }
+  return best;
+}
+function centerOn(n){
+  offX=W/2-n.x*scale;
+  offY=H/2-n.y*scale;
+}
+
+graphCanvas.addEventListener('mousedown',function(e){
+  var p=evtPos(e);
+  var n=pickNode(p);
+  if(n){ dragNode=n; dragMoved=false; downX=p.x; downY=p.y; }
+  else { panning=true; panMoved=false; lastX=p.x; lastY=p.y; }
+});
+window.addEventListener('mousemove',function(e){
+  var p=evtPos(e);
+  if(dragNode){
+    if(Math.abs(p.x-downX)+Math.abs(p.y-downY)>4) dragMoved=true;
+    dragNode.x=(p.x-offX)/scale; dragNode.y=(p.y-offY)/scale;
+    dragNode.vx=0; dragNode.vy=0;
+  } else if(panning){
+    if(Math.abs(p.x-lastX)+Math.abs(p.y-lastY)>4) panMoved=true;
+    offX+=p.x-lastX; offY+=p.y-lastY;
+    lastX=p.x; lastY=p.y;
+  } else {
+    hoverNode=pickNode(p);
+    graphCanvas.style.cursor=hoverNode?'pointer':'grab';
+  }
+});
+window.addEventListener('mouseup',function(){
+  if(dragNode){
+    if(dragMoved){ save(); tlog('INFO','NODE MOVED: '+dragNode.name); }
+    else { selectedNode=dragNode; renderInfoPanel(); }
+    dragNode=null;
+  } else if(panning&&!panMoved){
+    selectedNode=null; renderInfoPanel();
+  }
+  panning=false;
+});
+graphCanvas.addEventListener('dblclick',function(e){
+  var n=pickNode(evtPos(e));
+  if(n) openRename(n);
+});
+graphCanvas.addEventListener('wheel',function(e){
+  e.preventDefault();
+  var p=evtPos(e);
+  var f=e.deltaY<0?1.12:0.89;
+  var ns=Math.min(3,Math.max(0.35,scale*f));
+  var k=ns/scale;
+  offX=p.x-(p.x-offX)*k;
+  offY=p.y-(p.y-offY)*k;
+  scale=ns;
+},{passive:false});
+
+/* touch support */
+graphCanvas.addEventListener('touchstart',function(e){
+  if(e.touches.length!==1) return;
+  var p=evtPos(e.touches[0]);
+  var n=pickNode(p);
+  if(n){ dragNode=n; dragMoved=false; downX=p.x; downY=p.y; }
+  else { panning=true; panMoved=false; lastX=p.x; lastY=p.y; }
+  e.preventDefault();
+},{passive:false});
+graphCanvas.addEventListener('touchmove',function(e){
+  if(e.touches.length!==1) return;
+  var p=evtPos(e.touches[0]);
+  if(dragNode){
+    if(Math.abs(p.x-downX)+Math.abs(p.y-downY)>6) dragMoved=true;
+    dragNode.x=(p.x-offX)/scale; dragNode.y=(p.y-offY)/scale;
+    dragNode.vx=0; dragNode.vy=0;
+  } else if(panning){
+    if(Math.abs(p.x-lastX)+Math.abs(p.y-lastY)>6) panMoved=true;
+    offX+=p.x-lastX; offY+=p.y-lastY;
+    lastX=p.x; lastY=p.y;
+  }
+  e.preventDefault();
+},{passive:false});
+graphCanvas.addEventListener('touchend',function(){
+  if(dragNode){
+    if(dragMoved){ save(); }
+    else { selectedNode=dragNode; renderInfoPanel(); }
+    dragNode=null;
+  } else if(panning&&!panMoved){
+    selectedNode=null; renderInfoPanel();
+  }
+  panning=false;
+});
+
+/* ---------------- modal framework ---------------- */
+function openModal(title,html){
+  modalTitleText.textContent=title;
+  modalBody.innerHTML=html;
+  overlay.classList.remove('hidden');
+}
+function closeModal(){
+  overlay.classList.add('hidden');
+  modalBody.innerHTML='';
+}
+overlay.addEventListener('mousedown',function(e){ if(e.target===overlay) closeModal(); });
+$('modalClose').addEventListener('click',closeModal);
+
+/* ---------------- info panel ---------------- */
+function renderInfoPanel(){
+  if(!selectedNode){ infoPanel.classList.add('hidden'); return; }
+  var n=selectedNode;
+  infoPanel.classList.remove('hidden');
+  panelTitle.textContent='// NODE: '+n.name.toUpperCase();
+
+  var rows='';
+  for(var i=0;i<data.links.length;i++){
+    var l=data.links[i];
+    if(l.source!==n.id&&l.target!==n.id) continue;
+    var peer=nodeById(l.source===n.id?l.target:l.source);
+    var opts='';
+    for(var tk in LINK_TYPES){
+      opts+='<option value="'+tk+'"'+(tk===l.type?' selected':'')+'>'+tk+'</option>';
+    }
+    rows+='<div class="conn-row" data-src="'+l.source+'" data-tgt="'+l.target+'">'
+         +'<select class="conn-type">'+opts+'</select>'
+         +'<span class="conn-peer">'+escapeHtml(peer?peer.name:'?')+'</span>'
+         +'<button class="btn mini conn-del">[X]</button></div>';
+  }
+  if(!rows) rows='<p class="hint">NO CONNECTIONS. THIS NODE IS OFFLINE.</p>';
+
+  panelBody.innerHTML=
+    '<div class="field"><span class="k">NAME</span><span class="v">'+escapeHtml(n.name)+'</span></div>'
+   +'<div class="field"><span class="k">ALIAS</span><span class="v">'+escapeHtml(n.alias||'-')+'</span></div>'
+   +'<div class="field"><span class="k">NODE ID</span><span class="v">#'+n.id+'</span></div>'
+   +'<div class="field"><span class="k">LINKS</span><span class="v">'+degree(n.id)+'</span></div>'
+   +'<div class="panel-actions">'
+   +'<button id="pRename" class="btn">[ RENAME ]</button>'
+   +'<button id="pCenter" class="btn">[ CENTER ]</button>'
+   +'<button id="pDelete" class="btn danger">[ DELETE ]</button>'
+   +'</div>'
+   +'<div class="sub">CONNECTIONS:</div>'
+   +'<div id="connList">'+rows+'</div>';
+
+  panelBody.querySelector('#pRename').onclick=function(){ openRename(n); };
+  panelBody.querySelector('#pCenter').onclick=function(){ centerOn(n); };
+  panelBody.querySelector('#pDelete').onclick=function(){ openDeleteNode(n); };
+
+  var connRows=panelBody.querySelectorAll('.conn-row');
+  for(var c=0;c<connRows.length;c++){
+    (function(row){
+      var s=+row.getAttribute('data-src'), tt=+row.getAttribute('data-tgt');
+      row.querySelector('.conn-type').onchange=function(e){
+        for(var q=0;q<data.links.length;q++){
+          var lk=data.links[q];
+          if(lk.source===s&&lk.target===tt){
+            lk.type=e.target.value;
+            save();
+            tlog('OK','LINK TYPE UPDATED: '+lk.type);
+            break;
+          }
+        }
+      };
+      row.querySelector('.conn-del').onclick=function(){
+        for(var q=data.links.length-1;q>=0;q--){
+          var lk=data.links[q];
+          if(lk.source===s&&lk.target===tt) data.links.splice(q,1);
+        }
+        save(); updateStats();
+        tlog('OK','LINK DELETED.');
+        renderInfoPanel();
+      };
+    })(connRows[c]);
+  }
+}
+$('panelClose').addEventListener('click',function(){
+  selectedNode=null; renderInfoPanel();
+});
+
+/* ---------------- node/link operations ---------------- */
+function openAddNode(){
+  openModal('ADD NEW NODE',
+    '<label>NAME</label>'
+   +'<input id="mName" maxlength="40" placeholder="e.g. Rahul Verma">'
+   +'<label>ALIAS / HANDLE (OPTIONAL)</label>'
+   +'<input id="mAlias" maxlength="24" placeholder="e.g. Gh0stR1d3r">'
+   +'<p class="hint">[!] THE NODE WILL SPAWN NEAR THE MAP CENTER. DRAG IT INTO PLACE.</p>'
+   +'<button id="mSubmit" class="btn primary">[ CREATE NODE ]</button>');
+  $('mSubmit').onclick=function(){
+    var name=$('mName').value.trim();
+    var alias=$('mAlias').value.trim();
+    if(!name){ tlog('ERR','NODE CREATION FAILED: NAME REQUIRED.'); return; }
+    var node={id:nextNodeId(),name:name,alias:alias,x:randPos(),y:randPos(),vx:0,vy:0};
+    data.nodes.push(node);
+    save(); updateStats();
+    selectedNode=node; renderInfoPanel();
+    tlog('OK','NODE CREATED: '+name+(alias?' ['+alias+']':''));
+    closeModal();
+  };
+  $('mName').focus();
+}
+
+function openAddLink(){
+  var sorted=nodes.slice().sort(function(a,b){ return a.name.localeCompare(b.name); });
+  var opts='';
+  for(var i=0;i<sorted.length;i++){
+    opts+='<option value="'+sorted[i].id+'">'+escapeHtml(sorted[i].name)+' ['+escapeHtml(sorted[i].alias||'-')+']</option>';
+  }
+  var tOpts='';
+  for(var tk in LINK_TYPES) tOpts+='<option value="'+tk+'">'+tk+'</option>';
+  openModal('ADD NEW LINK',
+    '<label>NODE A</label><select id="mA">'+opts+'</select>'
+   +'<label>NODE B</label><select id="mB">'+opts+'</select>'
+   +'<label>RELATIONSHIP TYPE</label><select id="mType">'+tOpts+'</select>'
+   +'<p class="hint">[!] SELF-LINKS AND DUPLICATE LINKS ARE BLOCKED.</p>'
+   +'<button id="mSubmit" class="btn primary">[ CREATE LINK ]</button>');
+  $('mSubmit').onclick=function(){
+    var a=+$('mA').value, b=+$('mB').value, type=$('mType').value;
+    if(a===b){ tlog('ERR','LINK FAILED: A NODE CANNOT LINK TO ITSELF.'); return; }
+    if(hasLink(a,b)){ tlog('WARN','LINK FAILED: THESE NODES ARE ALREADY LINKED.'); return; }
+    data.links.push({source:a,target:b,type:type});
+    save(); updateStats();
+    var na=nodeById(a), nb=nodeById(b);
+    tlog('OK','LINK CREATED: '+na.name+' --['+type+']-- '+nb.name);
+    renderInfoPanel();
+    closeModal();
+  };
+}
+
+function openRename(n){
+  openModal('EDIT NODE',
+    '<label>NAME</label>'
+   +'<input id="mName" maxlength="40" value="'+escapeHtml(n.name)+'">'
+   +'<label>ALIAS / HANDLE</label>'
+   +'<input id="mAlias" maxlength="24" value="'+escapeHtml(n.alias||'')+'">'
+   +'<button id="mSubmit" class="btn primary">[ SAVE CHANGES ]</button>');
+  $('mSubmit').onclick=function(){
+    var name=$('mName').value.trim();
+    if(!name){ tlog('ERR','RENAME FAILED: NAME REQUIRED.'); return; }
+    n.name=name;
+    n.alias=$('mAlias').value.trim();
+    save();
+    panelTitle.textContent='// NODE: '+n.name.toUpperCase();
+    renderInfoPanel();
+    tlog('OK','NODE UPDATED: '+name);
+    closeModal();
+  };
+}
+
+function openDeleteNode(n){
+  var cnt=degree(n.id);
+  openModal('DELETE NODE',
+    '<p class="warn">[!] THIS WILL REMOVE "'+escapeHtml(n.name.toUpperCase())+'" AND ALL '+cnt+' OF ITS LINK(S). THIS CANNOT BE UNDONE.</p>'
+   +'<button id="mYes" class="btn danger">[ CONFIRM DELETE ]</button> '
+   +'<button id="mNo" class="btn">[ ABORT ]</button>');
+  $('mYes').onclick=function(){
+    var idx=data.nodes.indexOf(n);
+    if(idx>=0) data.nodes.splice(idx,1);
+    for(var q=data.links.length-1;q>=0;q--){
+      var l=data.links[q];
+      if(l.source===n.id||l.target===n.id) data.links.splice(q,1);
+    }
+    selectedNode=null;
+    renderInfoPanel(); save(); updateStats();
+    tlog('OK','NODE DELETED: '+n.name);
+    closeModal();
+  };
+  $('mNo').onclick=closeModal;
+}
+
+/* ---------------- export / import / reset ---------------- */
+$('btnExport').addEventListener('click',function(){
+  var clean={
+    nodes:data.nodes.map(function(n){ return {id:n.id,name:n.name,alias:n.alias||'',x:Math.round(n.x),y:Math.round(n.y)}; }),
+    links:data.links.map(function(l){ return {source:l.source,target:l.target,type:l.type}; })
+  };
+  var blob=new Blob([JSON.stringify(clean,null,2)],{type:'application/json'});
+  var a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='class12_family_tree.json';
+  document.body.appendChild(a); a.click();
+  setTimeout(function(){ document.body.removeChild(a); URL.revokeObjectURL(a.href); },100);
+  tlog('OK','DATA EXPORTED -> class12_family_tree.json');
+});
+
+$('btnImport').addEventListener('click',function(){ importFile.click(); });
+importFile.addEventListener('change',function(){
+  var f=importFile.files[0];
+  if(!f) return;
+  var reader=new FileReader();
+  reader.onload=function(){
+    try{
+      var d=JSON.parse(reader.result);
+      if(!d||!Array.isArray(d.nodes)||!Array.isArray(d.links)) throw new Error('shape');
+      var ids={};
+      d.nodes.forEach(function(n){ if(n&&n.id!=null) ids[+n.id]=1; });
+      data={
+        nodes:d.nodes.filter(function(n){ return n&&n.name; }).map(function(n){
+          return {id:+n.id,name:String(n.name).slice(0,40),alias:String(n.alias||'').slice(0,24),x:num(n.x),y:num(n.y),vx:0,vy:0};
+        }),
+        links:d.links.filter(function(l){ return l&&ids[+l.source]&&ids[+l.target]&&+l.source!==+l.target; }).map(function(l){
+          return {source:+l.source,target:+l.target,type:LINK_TYPES[l.type]?l.type:'FRIEND'};
+        })
+      };
+      nodes=data.nodes;
+      selectedNode=null; hoverNode=null;
+      renderInfoPanel(); save(); updateStats();
+      tlog('OK','DATA IMPORTED: '+nodes.length+' NODES / '+data.links.length+' LINKS');
+    }catch(err){
+      tlog('ERR','IMPORT FAILED: INVALID JSON STRUCTURE.');
+    }
+    importFile.value='';
+  };
+  reader.readAsText(f);
+});
+
+$('btnReset').addEventListener('click',function(){
+  openModal('FACTORY RESET',
+    '<p class="warn">[!] THIS WILL WIPE ALL EDITS AND RESTORE THE DEFAULT CLASS-12 DATASET. EXPORT FIRST IF YOU WANT A BACKUP.</p>'
+   +'<button id="mYes" class="btn danger">[ WIPE &amp; RESET ]</button> '
+   +'<button id="mNo" class="btn">[ ABORT ]</button>');
+  $('mYes').onclick=function(){
+    try{ localStorage.removeItem(LS_KEY); }catch(e){}
+    data=JSON.parse(JSON.stringify(DEFAULT_DATA));
+    data.nodes.forEach(function(n){ n.x=randPos(); n.y=randPos(); n.vx=0; n.vy=0; });
+    nodes=data.nodes;
+    selectedNode=null; hoverNode=null;
+    renderInfoPanel(); save(); updateStats();
+    tlog('OK','FACTORY RESET COMPLETE. DEFAULT DATASET RESTORED.');
+    closeModal();
+  };
+  $('mNo').onclick=closeModal;
+});
+
+/* ---------------- search ---------------- */
+searchBox.addEventListener('keydown',function(e){
+  if(e.key!=='Enter') return;
+  var q=searchBox.value.trim().toLowerCase();
+  if(!q) return;
+  var hit=null;
+  for(var i=0;i<nodes.length;i++){
+    var n=nodes[i];
+    if(n.name.toLowerCase().indexOf(q)>=0||n.alias.toLowerCase().indexOf(q)>=0){ hit=n; break; }
+  }
+  if(hit){
+    selectedNode=hit; centerOn(hit); renderInfoPanel();
+    tlog('OK','NODE LOCATED: '+hit.name);
+  } else {
+    tlog('WARN','NO NODE MATCHING "'+q+'"');
+  }
+});
+
+/* ---------------- keyboard ---------------- */
+window.addEventListener('keydown',function(e){
+  if(e.key==='Escape'){
+    if(!overlay.classList.contains('hidden')) closeModal();
+    else { selectedNode=null; renderInfoPanel(); }
+  }
+});
+
+/* ---------------- boot sequence ---------------- */
+var BOOT_LINES=[
+  '> BOOTING CLASS-12 FAMILY TREE v1.0 ...',
+  '> MOUNTING /dev/class12 ............ OK',
+  '> LOADING NODE DATABASE ............ OK',
+  '> ESTABLISHING RELATIONSHIP LINKS .. OK',
+  '> INJECTING MATRIX RAIN ............ OK',
+  '> ACCESS GRANTED :: WELCOME, OPERATOR'
+];
+var bootDone=false, bootLi=0, bootCi=0;
+function runBoot(){
+  var iv=setInterval(function(){
+    if(bootDone){ clearInterval(iv); return; }
+    var line=BOOT_LINES[bootLi]||'';
+    if(bootCi<=line.length){
+      bootText.textContent=BOOT_LINES.slice(0,bootLi).join('\n')+(bootLi<BOOT_LINES.length?'\n'+line.slice(0,bootCi):'');
+      bootCi+=2;
+    } else {
+      bootLi++; bootCi=0;
+      if(bootLi>=BOOT_LINES.length){ clearInterval(iv); setTimeout(finishBoot,380); }
+    }
+  },14);
+}
+function finishBoot(){
+  if(bootDone) return;
+  bootDone=true;
+  boot.classList.add('fade');
+  setTimeout(function(){ if(boot.parentNode) boot.parentNode.removeChild(boot); },620);
+  tlog('INFO','SYSTEM ONLINE :: '+nodes.length+' NODES / '+data.links.length+' LINKS LOADED.');
+}
+boot.addEventListener('click',finishBoot);
+
+/* ---------------- wiring ---------------- */
+$('btnAddNode').addEventListener('click',openAddNode);
+$('btnAddLink').addEventListener('click',openAddLink);
+
+window.addEventListener('resize',function(){
+  resizeCanvases();
+  initMatrix();
+});
+
+/* ---------------- main loop ---------------- */
+var frame=0;
+function loop(){
+  physics();
+  draw();
+  frame++;
+  if(frame%2===0) matrixStep();
+  requestAnimationFrame(loop);
+}
+
+/* ---------------- init ---------------- */
+resizeCanvases();
+initMatrix();
+offX=W/2; offY=H/2; scale=1;
+/* make sure every loaded node has a position */
+for(var i0=0;i0<nodes.length;i0++){
+  if(typeof nodes[i0].x!=='number'){ nodes[i0].x=randPos(); nodes[i0].y=randPos(); nodes[i0].vx=0; nodes[i0].vy=0; }
+}
+buildLegend();
+updateStats();
+runBoot();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
